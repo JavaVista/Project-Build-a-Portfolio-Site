@@ -9,7 +9,7 @@ coverImage: "/assets/images/ai-coding-technical-communication-cover.webp"
 coverAlt: "Two software developers collaborating at a laptop while reviewing code and discussing requirements"
 coverCaption: "Developer collaborating with an AI coding agent while discussing requirements with a teammate."
 tags: ["Technical Communication", "AI Agents", "Software Engineering", "Career Growth", "Leadership"]
-draft: true
+draft: false
 readingTime: "8 min read"
 ---
 

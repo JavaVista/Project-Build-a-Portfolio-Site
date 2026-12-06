@@ -359,13 +359,21 @@ const formattedDate = new Intl.DateTimeFormat("en-US", {
 
   .post-body :global(figure img),
   .post-body :global(.article-figure img),
-  .post-body :global(.media-card img),
-  .post-body :global(.infographic-image) {
+  .post-body :global(.media-card img) {
     width: 100%;
     max-width: 100%;
     height: auto;
     max-height: 560px;
     object-fit: contain;
+    border-radius: var(--radius-md);
+    margin: 0 auto;
+    display: block;
+  }
+
+  .post-body :global(.infographic-image) {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
     border-radius: var(--radius-md);
     margin: 0 auto;
     display: block;
