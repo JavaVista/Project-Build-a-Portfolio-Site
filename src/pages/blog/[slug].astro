@@ -1,10 +1,12 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ConnectBanner from '../../components/ConnectBanner.astro';
-import { getCollection } from 'astro:content';
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ConnectBanner from "../../components/ConnectBanner.astro";
+import { getCollection } from "astro:content";
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
+  const posts = await getCollection('blog', ({ data }) =>
+    import.meta.env.PROD ? !data.draft : true
+  );
   return posts.map((post) => ({
     params: { slug: post.slug },
     props: { post },
@@ -14,11 +16,11 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content } = await post.render();
 
-const formattedDate = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
+const formattedDate = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
 }).format(post.data.publishDate);
 ---
 
@@ -37,7 +39,9 @@ const formattedDate = new Intl.DateTimeFormat('en-US', {
 
     <header class="post-header">
       <div class="post-meta">
-        <time datetime={post.data.publishDate.toISOString()}>{formattedDate}</time>
+        <time datetime={post.data.publishDate.toISOString()}>
+          {formattedDate}
+        </time>
         <span class="meta-dot">·</span>
         <span>{post.data.readingTime}</span>
         <span class="meta-dot">·</span>
@@ -46,9 +50,7 @@ const formattedDate = new Intl.DateTimeFormat('en-US', {
 
       <h1 class="post-title">{post.data.title}</h1>
 
-      {post.data.subtitle && (
-        <p class="post-subtitle">{post.data.subtitle}</p>
-      )}
+      {post.data.subtitle && <p class="post-subtitle">{post.data.subtitle}</p>}
 
       <div class="post-tags">
         {post.data.tags.map((tag) => (
@@ -229,7 +231,8 @@ const formattedDate = new Intl.DateTimeFormat('en-US', {
     color: var(--text-secondary);
   }
 
-  .post-body :global(ul), .post-body :global(ol) {
+  .post-body :global(ul),
+  .post-body :global(ol) {
     margin-bottom: var(--space-6);
     padding-left: var(--space-6);
     color: var(--text-secondary);
