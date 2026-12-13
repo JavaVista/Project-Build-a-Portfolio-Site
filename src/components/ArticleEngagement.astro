@@ -1,0 +1,800 @@
+---
+import ArticleReactions from './engagement/ArticleReactions.astro';
+import ArticleFeedback from './engagement/ArticleFeedback.astro';
+import ArticleComments from './engagement/ArticleComments.astro';
+
+interface Props {
+  slug: string;
+  title: string;
+}
+
+const { slug, title } = Astro.props;
+---
+
+<section
+  class="article-engagement"
+  aria-labelledby="article-engagement-heading"
+  data-article-engagement
+  data-article-slug={slug}
+>
+  <h2 id="article-engagement-heading" class="visually-hidden">
+    Article Reactions, Feedback, and Discussion
+  </h2>
+
+  <!-- Consolidated Engagement Card: Reactions + Compact Helpfulness & Private Feedback -->
+  <section
+    class="bento-card engagement-card consolidated-engagement-card"
+    aria-label="Article reactions and private feedback"
+  >
+    <ArticleReactions slug={slug} />
+    <ArticleFeedback slug={slug} title={title} />
+  </section>
+
+  <!-- Compact Moderated Discussion Card -->
+  <ArticleComments slug={slug} title={title} />
+
+  <div class="visually-hidden" data-engagement-announcer aria-live="polite"></div>
+</section>
+
+<script is:inline>
+  (function () {
+    const COOLDOWN_MS = 30000;
+    const STORAGE_PREFIX = 'tl_reactions:';
+    const COOLDOWN_PREFIX = 'tl_form_cooldown:';
+    const ALLOWED_REACTIONS = new Set([
+      'insightful',
+      'useful',
+      'inspiring',
+      'thought_provoking',
+      'love',
+      'funny',
+    ]);
+    const DISALLOWED_HTML_RE = /<\s*\/?\s*(script|iframe|object|embed|style|svg|link|meta|img|a)\b|javascript:/i;
+
+    function trackUmami(eventName, payload) {
+      try {
+        if (
+          typeof window !== 'undefined' &&
+          window.umami &&
+          typeof window.umami.track === 'function'
+        ) {
+          window.umami.track(eventName, payload);
+        }
+      } catch (_) {
+        // Never disrupt user interaction if analytics is unavailable or blocked.
+      }
+    }
+
+    function linkError(el, shown) {
+      const errorId = el.getAttribute('data-error');
+      if (!errorId) return;
+      const ids = (el.getAttribute('aria-describedby') || '')
+        .split(/\s+/)
+        .filter(function (id) {
+          return id && id !== errorId;
+        });
+      if (shown) ids.push(errorId);
+      if (ids.length) {
+        el.setAttribute('aria-describedby', ids.join(' '));
+      } else {
+        el.removeAttribute('aria-describedby');
+      }
+    }
+
+    function setErrorVisible(el, shown, customMessage) {
+      const errorId = el.getAttribute('data-error');
+      if (!errorId) return;
+      const errorEl = document.getElementById(errorId);
+      if (!errorEl) return;
+      if (!errorEl.hasAttribute('data-default-text')) {
+        const clone = errorEl.cloneNode(true);
+        clone.querySelectorAll('[role="img"]').forEach(function (n) {
+          n.remove();
+        });
+        errorEl.setAttribute('data-default-text', clone.textContent.replace(/\s+/g, ' ').trim());
+      }
+      if (shown) {
+        const msg = customMessage || errorEl.getAttribute('data-default-text') || '';
+        const icon = errorEl.querySelector('[role="img"]');
+        errorEl.textContent = '';
+        if (icon) {
+          errorEl.appendChild(icon);
+          errorEl.appendChild(document.createTextNode(' ' + msg));
+        } else {
+          errorEl.textContent = msg;
+        }
+      }
+      errorEl.hidden = !shown;
+    }
+
+    function encodeFormData(form) {
+      const formData = new FormData(form);
+      const params = new URLSearchParams();
+      formData.forEach(function (value, key) {
+        if (typeof value === 'string') {
+          params.append(key, value);
+        }
+      });
+      return params.toString();
+    }
+
+    function getCooldownRemaining(key) {
+      try {
+        const until = Number(sessionStorage.getItem(COOLDOWN_PREFIX + key) || '0');
+        return Math.max(0, until - Date.now());
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function setCooldown(key) {
+      try {
+        sessionStorage.setItem(COOLDOWN_PREFIX + key, String(Date.now() + COOLDOWN_MS));
+      } catch (_) {}
+    }
+
+    function initArticleEngagement() {
+      const root = document.querySelector('[data-article-engagement]');
+      if (!root || root.hasAttribute('data-engagement-bound')) return;
+      root.setAttribute('data-engagement-bound', 'true');
+
+      const slug = root.getAttribute('data-article-slug') || '';
+      const announcer = root.querySelector('[data-engagement-announcer]');
+      let announceTimer = null;
+
+      function announce(message) {
+        if (!announcer) return;
+        clearTimeout(announceTimer);
+        announcer.textContent = '';
+        announceTimer = setTimeout(function () {
+          announcer.textContent = message;
+        }, 120);
+      }
+
+      /* ---------------------------------------------------------------
+       * 1. Article Reactions (Multi-select toggle + localStorage + Umami)
+       * --------------------------------------------------------------- */
+      const reactionsWidget = root.querySelector('[data-reactions-widget]');
+      if (reactionsWidget) {
+        const storageKey = STORAGE_PREFIX + slug;
+        const buttons = Array.from(reactionsWidget.querySelectorAll('[data-reaction-btn]'));
+        const statusEl = reactionsWidget.querySelector('[data-reaction-status]');
+        let selected = new Set();
+
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              parsed.forEach(function (id) {
+                if (typeof id === 'string' && ALLOWED_REACTIONS.has(id)) {
+                  selected.add(id);
+                }
+              });
+            }
+          }
+        } catch (_) {
+          selected = new Set();
+        }
+
+        function syncReactionButtons() {
+          buttons.forEach(function (btn) {
+            const id = btn.getAttribute('data-reaction-btn') || '';
+            btn.setAttribute('aria-pressed', String(selected.has(id)));
+          });
+        }
+
+        syncReactionButtons();
+
+        buttons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const reactionId = btn.getAttribute('data-reaction-btn') || '';
+            const label = btn.getAttribute('data-reaction-label') || reactionId;
+            if (!ALLOWED_REACTIONS.has(reactionId)) return;
+
+            const isAdding = !selected.has(reactionId);
+            if (isAdding) {
+              selected.add(reactionId);
+            } else {
+              selected.delete(reactionId);
+            }
+
+            syncReactionButtons();
+
+            try {
+              localStorage.setItem(storageKey, JSON.stringify(Array.from(selected)));
+            } catch (_) {
+              // Storage unavailable (e.g., strict private browsing); keep in-memory state.
+            }
+
+            if (statusEl) {
+              statusEl.textContent = isAdding
+                ? 'Selected reaction: ' + label + '.'
+                : 'Removed reaction: ' + label + '.';
+            }
+
+            trackUmami('article_reaction', {
+              slug: slug,
+              reaction: reactionId,
+              action: isAdding ? 'add' : 'remove',
+            });
+          });
+        });
+      }
+
+      /* ---------------------------------------------------------------
+       * 2. Private Feedback Progressive Disclosure (Preserves draft & focus)
+       * --------------------------------------------------------------- */
+      const feedbackToggle = root.querySelector('[data-feedback-toggle]');
+      const feedbackPanel = document.getElementById('feedback-details-panel');
+      const feedbackForm = root.querySelector('[data-engagement-form="feedback"]');
+
+      function setFeedbackExpanded(expanded, manageFocus) {
+        if (!feedbackToggle || !feedbackPanel) return;
+        feedbackToggle.setAttribute('aria-expanded', String(expanded));
+        feedbackPanel.hidden = !expanded;
+        feedbackToggle.textContent = expanded ? 'Hide feedback' : 'Share private feedback';
+
+        if (!manageFocus) return;
+        if (expanded) {
+          const hasRating = Boolean(
+            feedbackForm && feedbackForm.querySelector('input[type="radio"][name="rating"]:checked')
+          );
+          const target = hasRating
+            ? document.getElementById('feedback-notes')
+            : feedbackForm && feedbackForm.querySelector('input[type="radio"][name="rating"]');
+          if (target) {
+            target.focus();
+          }
+        } else {
+          feedbackToggle.focus();
+        }
+      }
+
+      if (feedbackToggle && feedbackPanel) {
+        feedbackToggle.addEventListener('click', function () {
+          const isOpening = feedbackToggle.getAttribute('aria-expanded') !== 'true';
+          setFeedbackExpanded(isOpening, true);
+        });
+      }
+
+      if (feedbackForm) {
+        feedbackForm
+          .querySelectorAll('input[type="radio"][name="rating"]')
+          .forEach(function (radio) {
+            radio.addEventListener('change', function () {
+              // Reveal optional notes & submit action without auto-submitting or hijacking radio arrow-key focus.
+              if (feedbackPanel && feedbackPanel.hidden) {
+                setFeedbackExpanded(true, false);
+              }
+            });
+          });
+      }
+
+      /* ---------------------------------------------------------------
+       * 3. Comment Disclosure Toggle (Preserves draft & focus)
+       * --------------------------------------------------------------- */
+      const commentToggle = root.querySelector('[data-comment-toggle]');
+      const commentPanel = document.getElementById('comment-form-panel');
+      if (commentToggle && commentPanel) {
+        commentToggle.addEventListener('click', function () {
+          const isOpening = commentToggle.getAttribute('aria-expanded') !== 'true';
+          commentToggle.setAttribute('aria-expanded', String(isOpening));
+          commentPanel.hidden = !isOpening;
+          commentToggle.textContent = isOpening ? 'Hide Comment Form' : 'Leave a Comment';
+
+          if (isOpening) {
+            trackUmami('article_comment_opened', { slug: slug });
+            const firstInput = document.getElementById('comment-display-name');
+            if (firstInput) {
+              firstInput.focus();
+            }
+          } else {
+            commentToggle.focus();
+          }
+        });
+      }
+
+      /* ---------------------------------------------------------------
+       * 4. Character Counters
+       * --------------------------------------------------------------- */
+      root.querySelectorAll('[data-char-target]').forEach(function (field) {
+        const counterId = field.getAttribute('data-char-target');
+        const counterEl = counterId ? document.getElementById(counterId) : null;
+        const max = Number(field.getAttribute('maxlength') || '0');
+        if (!counterEl || !max) return;
+
+        function updateCounter() {
+          const len = field.value.length;
+          counterEl.textContent = len.toLocaleString() + ' / ' + max.toLocaleString();
+          counterEl.classList.toggle('is-near-limit', len >= Math.floor(max * 0.9));
+        }
+
+        field.addEventListener('input', updateCounter);
+        updateCounter();
+      });
+
+      /* ---------------------------------------------------------------
+       * 5. Accessible Validation & Netlify Form Submission
+       * --------------------------------------------------------------- */
+      function validateField(el, shouldAnnounce) {
+        if (!el || !el.matches || !el.matches('input, textarea')) return true;
+        if (el.type === 'hidden' || el.name === 'bot-field') return true;
+
+        let valid = true;
+        let customMsg = '';
+
+        if (el.type === 'radio') {
+          const form = el.form;
+          const radios = form
+            ? Array.from(form.querySelectorAll('input[type="radio"][name="' + el.name + '"]'))
+            : [el];
+          const checked = radios.some(function (r) {
+            return r.checked;
+          });
+          valid = !el.required || checked;
+          radios.forEach(function (r) {
+            r.setAttribute('aria-invalid', valid ? 'false' : 'true');
+            linkError(r, !valid);
+          });
+          setErrorVisible(el, !valid);
+          if (!valid && shouldAnnounce) {
+            announce('Please choose Yes, Somewhat, or Not quite before submitting.');
+          }
+          return valid;
+        }
+
+        if (el.type === 'checkbox') {
+          valid = !el.required || el.checked;
+          el.setAttribute('aria-invalid', valid ? 'false' : 'true');
+          linkError(el, !valid);
+          setErrorVisible(el, !valid);
+          if (!valid && shouldAnnounce) {
+            announce('Please confirm that approved comments are displayed publicly.');
+          }
+          return valid;
+        }
+
+        const value = el.value;
+        const trimmed = value.trim();
+        const minLen = Number(el.getAttribute('minlength') || '0');
+        const maxLen = Number(el.getAttribute('maxlength') || '0');
+
+        if (el.required && trimmed.length === 0) {
+          valid = false;
+        } else if (minLen > 0 && trimmed.length > 0 && trimmed.length < minLen) {
+          valid = false;
+        } else if (maxLen > 0 && value.length > maxLen) {
+          valid = false;
+        } else if (DISALLOWED_HTML_RE.test(value)) {
+          valid = false;
+          customMsg = 'Plain text only—HTML tags and script links are not allowed.';
+        }
+
+        el.setAttribute('aria-invalid', valid ? 'false' : 'true');
+        linkError(el, !valid);
+        setErrorVisible(el, !valid, customMsg);
+
+        if (!valid && shouldAnnounce) {
+          const errorId = el.getAttribute('data-error');
+          const errorEl = errorId ? document.getElementById(errorId) : null;
+          if (errorEl) {
+            announce(errorEl.textContent.replace(/\s+/g, ' ').trim());
+          }
+        }
+
+        return valid;
+      }
+
+      const forms = Array.from(root.querySelectorAll('[data-engagement-form]'));
+      forms.forEach(function (form) {
+        const formKind = form.getAttribute('data-engagement-form') || '';
+        const statusEl = form.querySelector('[data-form-status]');
+        const submitBtn = form.querySelector('[data-submit-btn]');
+        const cooldownKey = formKind + ':' + slug;
+        const defaultBtnLabel = submitBtn ? submitBtn.textContent.trim() : 'Submit';
+        let isSubmitting = false;
+
+        function setStatus(type, message) {
+          if (!statusEl) return;
+          statusEl.hidden = false;
+          statusEl.className = 'form-status is-' + type;
+          statusEl.setAttribute('role', type === 'error' ? 'alert' : 'status');
+          statusEl.textContent = message;
+        }
+
+        // Validate on blur (if edited) and clear error state on input once resolved.
+        form.addEventListener(
+          'blur',
+          function (e) {
+            const target = e.target;
+            if (!target || !target.matches || !target.matches('input, textarea')) return;
+            if (target.type === 'radio' || target.type === 'checkbox') return;
+            if (target.value.length > 0 || target.getAttribute('aria-invalid') === 'true') {
+              validateField(target, true);
+            }
+          },
+          true
+        );
+
+        form.addEventListener('input', function (e) {
+          const target = e.target;
+          if (!target || !target.matches || !target.matches('input, textarea')) return;
+          if (target.getAttribute('aria-invalid') === 'true') {
+            validateField(target, false);
+          }
+        });
+
+        form.addEventListener('change', function (e) {
+          const target = e.target;
+          if (!target || !target.matches) return;
+          if (target.type === 'radio' || target.type === 'checkbox') {
+            validateField(target, false);
+          }
+        });
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (isSubmitting) return;
+
+          // Honeypot check: silently acknowledge without sending analytics.
+          const botField = form.querySelector('input[name="bot-field"]');
+          if (botField && botField.value.trim().length > 0) {
+            form.reset();
+            if (formKind === 'feedback') {
+              setFeedbackExpanded(false, false);
+            }
+            setStatus('success', 'Thank you! Your submission has been received.');
+            return;
+          }
+
+          // Usability cooldown check (client-side UX guardrail, not server-side security).
+          const remainingMs = getCooldownRemaining(cooldownKey);
+          if (remainingMs > 0) {
+            const secs = Math.ceil(remainingMs / 1000);
+            setStatus(
+              'error',
+              'Please wait ' + secs + ' seconds before submitting again.'
+            );
+            return;
+          }
+
+          // Validate all user-facing controls and focus the first invalid field.
+          const controls = Array.from(form.querySelectorAll('input, textarea')).filter(
+            function (el) {
+              return el.type !== 'hidden' && el.name !== 'bot-field';
+            }
+          );
+
+          const checkedRadioGroups = new Set();
+          let firstInvalid = null;
+
+          controls.forEach(function (el) {
+            if (el.type === 'radio') {
+              if (checkedRadioGroups.has(el.name)) return;
+              checkedRadioGroups.add(el.name);
+            }
+            const ok = validateField(el, false);
+            if (!ok && !firstInvalid) {
+              firstInvalid = el;
+            }
+          });
+
+          if (firstInvalid) {
+            firstInvalid.focus();
+            setStatus('error', 'Please review the highlighted fields before submitting.');
+            return;
+          }
+
+          // Capture permitted analytics metadata before reset.
+          let selectedRating = '';
+          if (formKind === 'feedback') {
+            const checkedRadio = form.querySelector('input[name="rating"]:checked');
+            selectedRating = checkedRadio ? checkedRadio.value : '';
+          }
+
+          isSubmitting = true;
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+          }
+          setStatus('pending', 'Sending your submission...');
+
+          fetch(form.getAttribute('action') || '/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: encodeFormData(form),
+          })
+            .then(function (response) {
+              if (!response.ok) {
+                throw new Error('Submission failed with HTTP ' + response.status);
+              }
+
+              setCooldown(cooldownKey);
+              form.reset();
+
+              // Reset counters and aria-invalid flags after form reset.
+              form.querySelectorAll('[data-char-target]').forEach(function (field) {
+                field.dispatchEvent(new Event('input'));
+              });
+              controls.forEach(function (el) {
+                el.setAttribute('aria-invalid', 'false');
+                linkError(el, false);
+                setErrorVisible(el, false);
+              });
+
+              if (formKind === 'feedback') {
+                setFeedbackExpanded(false, false);
+                setStatus(
+                  'success',
+                  'Thank you! Your private feedback was received and will help improve future articles.'
+                );
+                if (selectedRating) {
+                  trackUmami('article_feedback_submitted', {
+                    slug: slug,
+                    rating: selectedRating,
+                  });
+                }
+              } else if (formKind === 'comment') {
+                setStatus(
+                  'success',
+                  'Thank you! Your comment was submitted for moderation and will appear publicly once reviewed.'
+                );
+                trackUmami('article_comment_submitted', { slug: slug });
+              }
+            })
+            .catch(function () {
+              setStatus(
+                'error',
+                'Could not submit right now. If you are viewing a local preview, form delivery requires a Netlify deployment; otherwise please try again shortly.'
+              );
+            })
+            .finally(function () {
+              isSubmitting = false;
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = defaultBtnLabel;
+              }
+            });
+        });
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initArticleEngagement);
+    } else {
+      initArticleEngagement();
+    }
+    document.addEventListener('astro:after-swap', initArticleEngagement);
+    document.addEventListener('astro:page-load', initArticleEngagement);
+  })();
+</script>
+
+<style>
+  .article-engagement {
+    --engagement-error-text: #b91c1c;
+    --engagement-error-bg: rgba(220, 38, 38, 0.08);
+    --engagement-error-border: #dc2626;
+    --engagement-success-text: #047857;
+    --engagement-success-bg: rgba(5, 150, 105, 0.08);
+    --engagement-success-border: #059669;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-8);
+  }
+
+  :global(html[data-theme="dark"]) .article-engagement {
+    --engagement-error-text: #fca5a5;
+    --engagement-error-bg: rgba(248, 113, 113, 0.12);
+    --engagement-error-border: #f87171;
+    --engagement-success-text: #6ee7b7;
+    --engagement-success-bg: rgba(52, 211, 153, 0.12);
+    --engagement-success-border: #34d399;
+  }
+
+  .consolidated-engagement-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+
+  .article-engagement :global(.engagement-card) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .article-engagement :global(.engagement-block-title) {
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .article-engagement :global(.engagement-form) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .article-engagement :global(.form-field) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .article-engagement :global(.field-label) {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .article-engagement :global(.required-mark) {
+    color: var(--engagement-error-text);
+    font-weight: 700;
+  }
+
+  .article-engagement :global(.optional-tag) {
+    font-weight: 400;
+    color: var(--text-tertiary);
+  }
+
+  .article-engagement :global(.field-hint) {
+    font-size: var(--fs-xs);
+    color: var(--text-tertiary);
+    line-height: 1.5;
+  }
+
+  .article-engagement :global(.form-input),
+  .article-engagement :global(.form-textarea) {
+    width: 100%;
+    font: inherit;
+    font-size: max(1rem, 1em);
+    line-height: 1.5;
+    color: var(--text-primary);
+    background-color: var(--bg-surface-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    padding: 0.7rem 0.9rem;
+    min-block-size: 48px;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .article-engagement :global(.form-textarea) {
+    resize: vertical;
+    min-block-size: 96px;
+  }
+
+  .article-engagement :global(.form-input::placeholder),
+  .article-engagement :global(.form-textarea::placeholder) {
+    color: var(--text-tertiary);
+  }
+
+  .article-engagement :global(.form-input:hover),
+  .article-engagement :global(.form-textarea:hover) {
+    border-color: var(--border-highlight);
+  }
+
+  .article-engagement :global(.form-input:focus-visible),
+  .article-engagement :global(.form-textarea:focus-visible) {
+    outline: 2px solid var(--accent-primary-text);
+    outline-offset: 2px;
+    border-color: var(--accent-primary);
+  }
+
+  .article-engagement :global(.form-input:user-invalid),
+  .article-engagement :global(.form-textarea:user-invalid),
+  .article-engagement :global(.form-input[aria-invalid="true"]),
+  .article-engagement :global(.form-textarea[aria-invalid="true"]) {
+    border-color: var(--engagement-error-border);
+    background-color: var(--engagement-error-bg);
+  }
+
+  .article-engagement :global(.field-meta-row) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 1.25rem;
+  }
+
+  .article-engagement :global(.char-counter) {
+    margin-inline-start: auto;
+    font-size: var(--fs-xs);
+    font-family: var(--font-mono);
+    color: var(--text-tertiary);
+    white-space: nowrap;
+  }
+
+  .article-engagement :global(.char-counter.is-near-limit) {
+    color: var(--accent-gold);
+    font-weight: 600;
+  }
+
+  .article-engagement :global(.field-error) {
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    color: var(--engagement-error-text);
+    line-height: 1.45;
+  }
+
+  .article-engagement :global(.field-error[hidden]) {
+    display: none;
+  }
+
+  .article-engagement :global(.form-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .article-engagement :global(.submit-btn) {
+    min-block-size: 44px;
+  }
+
+  @media (pointer: coarse) {
+    .article-engagement :global(.submit-btn) {
+      min-block-size: 48px;
+    }
+  }
+
+  .article-engagement :global(.submit-btn:disabled) {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .article-engagement :global(.form-status) {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .article-engagement :global(.form-status[hidden]) {
+    display: none;
+  }
+
+  .article-engagement :global(.form-status.is-pending) {
+    background-color: var(--bg-surface-elevated);
+    color: var(--text-secondary);
+    border-color: var(--border-medium);
+  }
+
+  .article-engagement :global(.form-status.is-success) {
+    background-color: var(--engagement-success-bg);
+    color: var(--engagement-success-text);
+    border-color: var(--engagement-success-border);
+  }
+
+  .article-engagement :global(.form-status.is-error) {
+    background-color: var(--engagement-error-bg);
+    color: var(--engagement-error-text);
+    border-color: var(--engagement-error-border);
+  }
+
+  /* Visually hidden utility (accessible to screen readers) */
+  .article-engagement :global(.visually-hidden) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* Honeypot field (hidden visually AND excluded from assistive tech via aria-hidden + tabindex=-1) */
+  .article-engagement :global(.honeypot-field) {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>

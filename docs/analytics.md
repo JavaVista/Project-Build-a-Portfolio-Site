@@ -81,6 +81,19 @@ Key visitor interactions are tracked declaratively using Umami's native `data-um
 | `contact_click` | `Hero.astro`, `ConnectBanner.astro`, `resume.astro` | Click email/contact mailto links or buttons | `data-umami-event-location="hero \| connect_banner \| resume"` | Tracks direct inbound consulting and employment contact inquiries. |
 | `speaking_link_click` | `src/pages/speaking.astro`, `about.astro`, `VideoFacade.astro` | Click Sessionize profile or YouTube conference video | `data-umami-event-type="sessionize_profile \| youtube_talk"`, `data-umami-event-title="{title}"` | Tracks conference organizer evaluation and tech talk viewership. |
 
+### Programmatic Article Engagement Events (`window.umami.track`)
+
+Article engagement interactions in `src/components/ArticleEngagement.astro` use a defensive `window.umami?.track(eventName, payload)` wrapper so events fire only on valid state transitions (and **strictly after HTTP 2xx acceptance** for form submissions) while degrading gracefully when analytics is blocked or absent.
+
+| Event Name | Location / Component | Trigger | Permitted Properties | Prohibited Data (Never Sent) |
+| :--- | :--- | :--- | :--- | :--- |
+| `article_reaction` | `ArticleReactions.astro` via `ArticleEngagement.astro` | Reader selects or removes an article reaction | `slug` (string), `reaction` (`insightful \| useful \| inspiring \| thought_provoking \| love \| funny`), `action` (`add \| remove`) | Visitor IDs, browser fingerprints, localStorage dumps |
+| `article_feedback_submitted` | `ArticleFeedback.astro` via `ArticleEngagement.astro` | **Only after HTTP 2xx** Netlify Form acceptance | `slug` (string), `rating` (`yes \| somewhat \| not_quite`) | Improvement notes / free-text feedback, email, IP |
+| `article_comment_opened` | `ArticleComments.astro` via `ArticleEngagement.astro` | Reader expands the comment submission form | `slug` (string) | Any form input values |
+| `article_comment_submitted` | `ArticleComments.astro` via `ArticleEngagement.astro` | **Only after HTTP 2xx** Netlify Form acceptance | `slug` (string) | Display name, comment body, consent payload, email |
+
+> **Important:** Umami event counts for `article_reaction` are for private editorial insight only and are **never** rendered as authoritative public reaction totals on articles.
+
 ---
 
 ## 5. Verification & Testing Workflow
@@ -113,7 +126,12 @@ If you want to manually test tracking on your local machine:
 5. Click on an interactive element (e.g. "Download PDF" on `/resume/` or a project demo link).
 6. Filter the Network tab by `collect` or `api/send`.
 7. **Expected Result:** A `POST` request to `https://cloud.umami.is/api/send` with payload containing `type: "event"` and `data: { eventName: "resume_download", ... }`.
-8. *Remember to revert any temporary `localhost` test domain before committing.*
+8. For article engagement events:
+   - Toggle a reaction button on any `/blog/<slug>/` article and verify `article_reaction` fires with `{ slug, reaction, action: "add" }` and `{ slug, reaction, action: "remove" }`.
+   - Click **Leave a Comment** and verify `article_comment_opened` fires with `{ slug }`.
+   - Confirm that invalid form submissions and failed local `POST /` responses **do not** emit `article_feedback_submitted` or `article_comment_submitted`.
+   - Verify `article_feedback_submitted` (`{ slug, rating }`) and `article_comment_submitted` (`{ slug }`) fire after HTTP 200 acceptance on a Netlify deployment (and inspect the payload to confirm no names or text bodies are included).
+9. *Remember to revert any temporary `localhost` test domain before committing.*
 
 #### C. Verifying in Umami Cloud Dashboard
 1. Log in to [Umami Cloud](https://cloud.umami.is/).

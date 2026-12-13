@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ConnectBanner from '../components/ConnectBanner.astro';
 
-const lastUpdated = "October 23, 2026";
+const lastUpdated = "December 12, 2026";
 ---
 
 <BaseLayout
@@ -68,15 +68,38 @@ const lastUpdated = "October 23, 2026";
           <li><code>linkedin_profile_click</code>: When a visitor clicks a link to the author's LinkedIn profile.</li>
           <li><code>contact_click</code>: When a visitor clicks the contact or email link.</li>
           <li><code>speaking_link_click</code>: When a visitor opens a Sessionize profile or recorded conference talk link.</li>
+          <li><code>article_reaction</code>: When a reader adds or removes an emoji reaction on an article (captures the article slug, reaction type, and add/remove action).</li>
+          <li><code>article_feedback_submitted</code>: After a private article helpfulness form is accepted (captures the article slug and rating option only—never free-text feedback).</li>
+          <li><code>article_comment_opened</code>: When a reader opens the moderated comment submission form on an article (captures the article slug).</li>
+          <li><code>article_comment_submitted</code>: After a moderated comment form is accepted (captures the article slug only—never display names or comment text).</li>
         </ul>
         <p>
-          These events only record the generic action and public content identifiers (e.g., project name). We do not collect names, email addresses, form entries, or any personal communications through analytics events.
+          These events only record the generic action and public content identifiers (e.g., project name or article slug). We do not collect names, email addresses, free-text feedback, comment contents, or any personal communications through analytics events.
         </p>
       </section>
 
-      <!-- Section 3: Third-Party Services -->
+      <!-- Section 3: Article Engagement, Private Feedback & Moderated Comments -->
       <section class="bento-card policy-section">
-        <h2>3. Hosting & Third-Party Services</h2>
+        <h2>3. Article Reactions, Private Feedback & Moderated Comments</h2>
+        <ul class="policy-list">
+          <li>
+            <strong>Local Reaction Preferences:</strong> When you toggle an article reaction, your selection is saved only in your browser's local storage (<code>tl_reactions:&lt;slug&gt;</code>) so your active buttons remain highlighted on return visits. No visitor IDs, cookies, or cross-site trackers are used.
+          </li>
+          <li>
+            <strong>Private Article Feedback:</strong> Optional helpfulness ratings and improvement notes submitted on blog posts are stored privately via <strong>Netlify Forms</strong> (with built-in Akismet spam filtering). No email address or account is required, and private feedback is never published publicly.
+          </li>
+          <li>
+            <strong>Moderated Public Comments:</strong> Reader comments submitted on blog posts are stored privately in <strong>Netlify Forms</strong> for manual review. Only comments you explicitly acknowledge for public display—and that pass moderation—are published on the article alongside your chosen display name.
+          </li>
+          <li>
+            <strong>Deletion Requests:</strong> To request removal of a published comment or a private form submission, reach out using the contact options below and include the article title and display name or approximate submission date.
+          </li>
+        </ul>
+      </section>
+
+      <!-- Section 4: Third-Party Services -->
+      <section class="bento-card policy-section">
+        <h2>4. Hosting & Third-Party Services</h2>
         <ul class="policy-list">
           <li>
             <strong>Netlify:</strong> This static website is hosted on Netlify's global edge network. Like all web hosts, Netlify's servers temporarily log standard web server access requests (including client IP addresses, user agent, and request timestamps) for security, DDoS protection, and operational reliability.
@@ -90,17 +113,17 @@ const lastUpdated = "October 23, 2026";
         </ul>
       </section>
 
-      <!-- Section 4: Data Retention & Security -->
+      <!-- Section 5: Data Retention & Security -->
       <section class="bento-card policy-section">
-        <h2>4. Data Retention & Security</h2>
+        <h2>5. Data Retention & Security</h2>
         <p>
-          Analytics data collected via Umami Cloud is stored securely within Umami's hosted cloud infrastructure. Because the collected data consists solely of aggregated, cookieless metrics and non-personal event counts, it cannot be used to identify individual natural persons.
+          Analytics data collected via Umami Cloud is stored securely within Umami's hosted cloud infrastructure and consists solely of aggregated, cookieless metrics and non-personal event counts. Optional feedback and comment submissions stored in Netlify Forms are reviewed periodically and purged once processed or no longer needed.
         </p>
       </section>
 
-      <!-- Section 5: Contact Information -->
+      <!-- Section 6: Contact Information -->
       <section class="bento-card policy-section">
-        <h2>5. Questions & Contact</h2>
+        <h2>6. Questions & Contact</h2>
         <p>
           If you have any questions about this privacy notice or how data is handled on this website, you can reach out directly via:
         </p>

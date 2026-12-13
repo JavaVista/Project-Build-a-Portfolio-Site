@@ -1,0 +1,370 @@
+---
+import { getApprovedComments } from '../../data/approvedComments';
+
+interface Props {
+  slug: string;
+  title: string;
+}
+
+const { slug, title } = Astro.props;
+const approvedComments = getApprovedComments(slug);
+
+function formatCommentDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
+
+function splitParagraphs(body: string): string[] {
+  return body
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+---
+
+<section
+  class="bento-card engagement-card comments-card"
+  aria-labelledby="article-comments-heading"
+  data-comments-section
+  data-article-slug={slug}
+>
+  <div class="comments-header-row">
+    <div class="comments-heading-group">
+      <h3 id="article-comments-heading" class="engagement-block-title">
+        Discussion
+        {approvedComments.length > 0 && (
+          <span
+            class="comments-count-badge"
+            aria-label={`${approvedComments.length} approved ${approvedComments.length === 1 ? 'comment' : 'comments'}`}
+          >
+            {approvedComments.length}
+          </span>
+        )}
+      </h3>
+      <p class="comments-subtitle">
+        {approvedComments.length > 0
+          ? 'Comments are reviewed before publishing.'
+          : 'No comments yet · Reviewed before publishing.'}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-secondary comment-toggle-btn"
+      aria-expanded="false"
+      aria-controls="comment-form-panel"
+      data-comment-toggle
+    >
+      Leave a Comment
+    </button>
+  </div>
+
+  <!-- Approved Public Comments List (Static, Escaped Plain Text Only) -->
+  {approvedComments.length > 0 && (
+    <ol class="comments-list" aria-label="Approved reader comments">
+      {approvedComments.map((comment) => (
+        <li class="comment-item" id={`comment-${comment.id}`}>
+          <article>
+            <header class="comment-meta">
+              <span class="comment-author">{comment.authorName}</span>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <time datetime={comment.publishedAt} class="comment-date">
+                {formatCommentDate(comment.publishedAt)}
+              </time>
+            </header>
+            <div class="comment-body">
+              {splitParagraphs(comment.body).map((paragraph) => (
+                <p>{paragraph}</p>
+              ))}
+            </div>
+          </article>
+        </li>
+      ))}
+    </ol>
+  )}
+
+  <!-- Moderated Comment Submission Form (Present in static HTML for Netlify Forms detection) -->
+  <div id="comment-form-panel" class="comment-form-panel" hidden>
+    <h4 id="comment-form-heading" class="comment-form-heading">Submit a comment for review</h4>
+
+    <form
+      name="article-comments"
+      method="POST"
+      action="/"
+      data-netlify="true"
+      netlify-honeypot="bot-field"
+      aria-labelledby="comment-form-heading"
+      class="engagement-form"
+      novalidate
+      data-engagement-form="comment"
+      data-article-slug={slug}
+    >
+      <input type="hidden" name="form-name" value="article-comments" />
+      <input type="hidden" name="article-slug" value={slug} />
+      <input type="hidden" name="article-title" value={title} />
+
+      <!-- Honeypot field for automated spam filtering (hidden from visual & assistive users) -->
+      <div class="honeypot-field" aria-hidden="true">
+        <label for="comment-bot-field">Do not fill this out if you are human</label>
+        <input
+          id="comment-bot-field"
+          name="bot-field"
+          type="text"
+          tabindex="-1"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="comment-display-name" class="field-label">
+          Display name <span class="required-mark" aria-hidden="true">*</span>
+          <span class="visually-hidden">(required)</span>
+        </label>
+        <p id="comment-name-hint" class="field-hint">
+          2–60 characters. Shown publicly if approved. No email required.
+        </p>
+        <input
+          id="comment-display-name"
+          name="display-name"
+          type="text"
+          required
+          minlength="2"
+          maxlength="60"
+          autocomplete="name"
+          enterkeyhint="next"
+          class="form-input"
+          aria-describedby="comment-name-hint"
+          aria-invalid="false"
+          data-error="comment-name-error"
+          placeholder="e.g., Robert Cofresí"
+        />
+        <p id="comment-name-error" class="field-error" hidden>
+          <span role="img" aria-label="Error">⚠</span> Enter a display name between 2 and 60 characters (plain text only).
+        </p>
+      </div>
+
+      <div class="form-field">
+        <label for="comment-body" class="field-label">
+          Comment <span class="required-mark" aria-hidden="true">*</span>
+          <span class="visually-hidden">(required)</span>
+        </label>
+        <p id="comment-body-hint" class="field-hint">
+          10–2,000 characters. Plain text only—HTML markup is not rendered.
+        </p>
+        <textarea
+          id="comment-body"
+          name="comment-body"
+          rows="4"
+          required
+          minlength="10"
+          maxlength="2000"
+          class="form-textarea"
+          aria-describedby="comment-body-hint comment-body-count"
+          aria-invalid="false"
+          data-error="comment-body-error"
+          data-char-target="comment-body-count"
+          placeholder="Share your thoughts, experience, or questions about this article..."
+        ></textarea>
+        <div class="field-meta-row">
+          <p id="comment-body-error" class="field-error" hidden>
+            <span role="img" aria-label="Error">⚠</span> Enter a comment between 10 and 2,000 characters (plain text only).
+          </p>
+          <span id="comment-body-count" class="char-counter" aria-live="off">
+            0 / 2,000
+          </span>
+        </div>
+      </div>
+
+      <div class="form-field consent-field">
+        <div class="checkbox-row">
+          <input
+            id="comment-consent"
+            name="public-display-consent"
+            type="checkbox"
+            value="accepted"
+            required
+            class="consent-checkbox"
+            aria-invalid="false"
+            data-error="comment-consent-error"
+          />
+          <label for="comment-consent" class="consent-label">
+            I understand that if approved, my display name and comment will be published publicly on this article.
+            <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+        </div>
+        <p id="comment-consent-error" class="field-error" hidden>
+          <span role="img" aria-label="Error">⚠</span> Please confirm that you understand approved comments are displayed publicly.
+        </p>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary submit-btn" data-submit-btn>
+          Submit Comment for Review
+        </button>
+      </div>
+
+      <div class="form-status" data-form-status role="status" aria-live="polite" hidden></div>
+    </form>
+  </div>
+</section>
+
+<style>
+  .comments-card {
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+
+  .comments-header-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  @media (min-width: 640px) {
+    .comments-header-row {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .comments-heading-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .comments-subtitle {
+    font-size: var(--fs-xs);
+    color: var(--text-tertiary);
+    line-height: 1.45;
+  }
+
+  .comments-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.4rem;
+    padding: 0.05rem 0.45rem;
+    margin-inline-start: var(--space-2);
+    font-size: var(--fs-xs);
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--accent-primary-text);
+    background-color: var(--accent-primary-subtle);
+    border: 1px solid var(--border-highlight);
+    border-radius: var(--radius-full);
+    vertical-align: middle;
+  }
+
+  .comment-toggle-btn {
+    flex-shrink: 0;
+    min-block-size: 40px;
+    padding: 0.45rem 1rem;
+    font-size: var(--fs-xs);
+  }
+
+  @media (pointer: coarse) {
+    .comment-toggle-btn {
+      min-block-size: 44px;
+      padding: 0.6rem 1.15rem;
+      font-size: var(--fs-sm);
+    }
+  }
+
+  .comments-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .comment-item {
+    padding: var(--space-4);
+    background-color: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .comment-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    font-size: var(--fs-xs);
+  }
+
+  .comment-author {
+    font-weight: 700;
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+  }
+
+  .comment-date {
+    font-family: var(--font-mono);
+    color: var(--text-tertiary);
+  }
+
+  .comment-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .comment-body p {
+    font-size: var(--fs-sm);
+    line-height: 1.65;
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .comment-form-panel {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .comment-form-panel[hidden] {
+    display: none;
+  }
+
+  .comment-form-heading {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: var(--space-4);
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .consent-checkbox {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.15rem;
+    accent-color: var(--accent-primary);
+    cursor: pointer;
+  }
+
+  .consent-label {
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+</style>

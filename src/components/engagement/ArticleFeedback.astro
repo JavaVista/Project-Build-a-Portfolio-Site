@@ -1,0 +1,287 @@
+---
+interface Props {
+  slug: string;
+  title: string;
+}
+
+const { slug, title } = Astro.props;
+
+const FEEDBACK_OPTIONS = [
+  { id: 'feedback-rating-yes', value: 'yes', label: 'Yes' },
+  { id: 'feedback-rating-somewhat', value: 'somewhat', label: 'Somewhat' },
+  { id: 'feedback-rating-not-quite', value: 'not_quite', label: 'Not quite' },
+] as const;
+---
+
+<div class="engagement-block feedback-block">
+  <form
+    name="article-feedback"
+    method="POST"
+    action="/"
+    data-netlify="true"
+    netlify-honeypot="bot-field"
+    aria-labelledby="article-feedback-heading"
+    class="engagement-form feedback-form"
+    novalidate
+    data-engagement-form="feedback"
+    data-article-slug={slug}
+  >
+    <input type="hidden" name="form-name" value="article-feedback" />
+    <input type="hidden" name="article-slug" value={slug} />
+    <input type="hidden" name="article-title" value={title} />
+
+    <!-- Honeypot field for automated spam filtering (hidden from visual & assistive users) -->
+    <div class="honeypot-field" aria-hidden="true">
+      <label for="feedback-bot-field">Do not fill this out if you are human</label>
+      <input
+        id="feedback-bot-field"
+        name="bot-field"
+        type="text"
+        tabindex="-1"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="feedback-bar">
+      <fieldset class="feedback-fieldset" data-rating-group>
+        <legend id="article-feedback-heading" class="engagement-block-title">
+          Was this article helpful?
+        </legend>
+
+        <div class="feedback-controls-row">
+          <div class="radio-group">
+            {FEEDBACK_OPTIONS.map((option) => (
+              <div class="radio-option">
+                <input
+                  type="radio"
+                  id={option.id}
+                  name="rating"
+                  value={option.value}
+                  required
+                  aria-invalid="false"
+                  data-error="feedback-rating-error"
+                  class="radio-input"
+                />
+                <label for={option.id} class="radio-label">
+                  {option.label}
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            class="feedback-toggle-btn"
+            aria-expanded="false"
+            aria-controls="feedback-details-panel"
+            data-feedback-toggle
+          >
+            Share private feedback
+          </button>
+        </div>
+
+        <p id="feedback-rating-error" class="field-error" hidden>
+          <span role="img" aria-label="Error">⚠</span> Please choose Yes, Somewhat, or Not quite before submitting.
+        </p>
+      </fieldset>
+    </div>
+
+    <!-- Progressive disclosure panel (remains in static HTML for Netlify Forms detection) -->
+    <div id="feedback-details-panel" class="feedback-details-panel" hidden>
+      <div class="form-field">
+        <label for="feedback-notes" class="field-label">
+          What could be improved? <span class="optional-tag">(Optional)</span>
+        </label>
+        <p id="feedback-notes-hint" class="field-hint">
+          Private feedback only—no email required. Suggestions on clarity, accuracy, depth, examples, accessibility, or length are always welcome.
+        </p>
+        <textarea
+          id="feedback-notes"
+          name="improvement-notes"
+          rows="3"
+          maxlength="1500"
+          class="form-textarea"
+          aria-describedby="feedback-notes-hint feedback-notes-count"
+          aria-invalid="false"
+          data-error="feedback-notes-error"
+          data-char-target="feedback-notes-count"
+          placeholder="Optional constructive notes for Javi..."
+        ></textarea>
+        <div class="field-meta-row">
+          <p id="feedback-notes-error" class="field-error" hidden>
+            <span role="img" aria-label="Error">⚠</span> Please keep feedback notes to 1,500 characters or fewer.
+          </p>
+          <span id="feedback-notes-count" class="char-counter" aria-live="off">
+            0 / 1,500
+          </span>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary submit-btn" data-submit-btn>
+          Send Private Feedback
+        </button>
+      </div>
+    </div>
+
+    <div class="form-status" data-form-status role="status" aria-live="polite" hidden></div>
+  </form>
+</div>
+
+<style>
+  .feedback-block {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .feedback-form {
+    gap: var(--space-3);
+  }
+
+  .feedback-fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .feedback-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .radio-option {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .radio-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+  }
+
+  .radio-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 38px;
+    padding: 0.4rem 0.85rem;
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-primary);
+    background-color: var(--bg-surface-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast),
+      box-shadow var(--transition-fast);
+  }
+
+  @media (pointer: coarse) {
+    .radio-label,
+    .feedback-toggle-btn {
+      min-block-size: 44px;
+      padding: 0.55rem 0.95rem;
+      font-size: var(--fs-sm);
+    }
+  }
+
+  .radio-label::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    border: 2px solid var(--border-medium);
+    background-color: var(--bg-surface);
+    transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  }
+
+  .radio-label:hover {
+    border-color: var(--border-highlight);
+    background-color: var(--accent-primary-subtle);
+  }
+
+  .radio-input:checked + .radio-label {
+    background-color: var(--accent-primary-subtle);
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .radio-input:checked + .radio-label::before {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 2.5px var(--bg-surface);
+  }
+
+  .radio-input:focus-visible + .radio-label {
+    outline: 2px solid var(--accent-primary-text);
+    outline-offset: 2px;
+  }
+
+  .radio-input:user-invalid + .radio-label,
+  .radio-input[aria-invalid="true"] + .radio-label {
+    border-color: var(--engagement-error-border);
+  }
+
+  .feedback-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 38px;
+    padding: 0.4rem 0.85rem;
+    font: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--accent-primary-text);
+    background-color: transparent;
+    border: 1px solid var(--border-highlight);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  .feedback-toggle-btn:hover {
+    background-color: var(--accent-primary-subtle);
+    border-color: var(--accent-primary);
+  }
+
+  .feedback-toggle-btn:focus-visible {
+    outline: 2px solid var(--accent-primary-text);
+    outline-offset: 3px;
+  }
+
+  .feedback-details-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px dashed var(--border-subtle);
+  }
+
+  .feedback-details-panel[hidden] {
+    display: none;
+  }
+</style>

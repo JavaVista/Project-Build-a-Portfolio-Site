@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ArticleEngagement from "../../components/ArticleEngagement.astro";
 import ConnectBanner from "../../components/ConnectBanner.astro";
 import { getCollection } from "astro:content";
 
@@ -110,6 +111,11 @@ const formattedDate = new Intl.DateTimeFormat("en-US", {
         </div>
       </div>
     </footer>
+
+    {/* Consolidated Article Engagement (Reactions, Private Feedback) & Compact Discussion */}
+    <ArticleEngagement slug={post.slug} title={post.data.title} />
+
+    {/* Future placement: The Code Vista newsletter & compact Buy Me a Coffee support link */}
 
     <ConnectBanner />
   </article>

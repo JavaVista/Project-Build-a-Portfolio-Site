@@ -38,7 +38,8 @@ In 2026, I revisited the repository to completely rebuild and modernize the site
 
 ```text
 ├── docs/
-│   └── analytics.md         # Umami analytics architecture, taxonomy, & testing
+│   ├── analytics.md         # Umami analytics architecture, taxonomy, & testing
+│   └── engagement-moderation.md # Article reactions, Netlify Forms, & comment moderation
 ├── public/
 │   ├── assets/images/       # Preserved brand and project images
 │   ├── scrumble/            # SCRUMBLE game landing page and legal docs
@@ -59,7 +60,10 @@ In 2026, I revisited the repository to completely rebuild and modernize the site
 │   │   ├── BentoNavCard.astro # 3-column navigation cards
 │   │   ├── VideoFacade.astro  # Privacy-friendly YouTube video cards
 │   │   ├── ThemeToggle.astro  # Light/dark mode toggle
+│   │   ├── ArticleEngagement.astro # Article reactions, private feedback, & moderated comments
 │   │   └── ConnectBanner.astro# Contact callout banner
+│   ├── data/
+│   │   └── approvedComments.ts # Typed, build-validated approved public comments
 │   ├── layouts/
 │   │   └── BaseLayout.astro # HTML shell, meta tags, and theme script
 │   ├── pages/
@@ -182,6 +186,7 @@ Techno-Logic uses **Umami Cloud** for privacy-conscious, cookieless web analytic
 * **Declarative Custom Events:** Tracks key interactions (resume downloads, project demo clicks, outbound profile links) using native HTML `data-umami-event` attributes without client-side script overhead.
 * **Documentation & Policy:**
   * Architecture, setup, and event schema: [`docs/analytics.md`](docs/analytics.md)
+  * Article engagement, Netlify Forms, and comment moderation: [`docs/engagement-moderation.md`](docs/engagement-moderation.md)
   * Public privacy notice: [`src/pages/privacy.astro`](src/pages/privacy.astro) (live at `/privacy/`)
 
 ---

@@ -1,0 +1,147 @@
+---
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+
+const REACTIONS = [
+  { id: 'insightful', emoji: '💡', label: 'Insightful' },
+  { id: 'useful', emoji: '⚡', label: 'Useful' },
+  { id: 'inspiring', emoji: '🚀', label: 'Inspiring' },
+  { id: 'thought_provoking', emoji: '🧠', label: 'Thought-provoking' },
+  { id: 'love', emoji: '❤️', label: 'Love' },
+  { id: 'funny', emoji: '😂', label: 'Funny' },
+] as const;
+---
+
+<div
+  class="engagement-block reactions-block"
+  data-reactions-widget
+  data-article-slug={slug}
+>
+  <div class="reactions-header">
+    <h3 id="article-reactions-heading" class="engagement-block-title">
+      React to this article
+    </h3>
+    <p class="field-hint">Saved locally in this browser</p>
+  </div>
+
+  <div class="reactions-grid" role="group" aria-labelledby="article-reactions-heading">
+    {REACTIONS.map((reaction) => (
+      <button
+        type="button"
+        class="reaction-btn"
+        data-reaction-btn={reaction.id}
+        data-reaction-label={reaction.label}
+        aria-pressed="false"
+      >
+        <span class="reaction-emoji" aria-hidden="true">{reaction.emoji}</span>
+        <span class="reaction-label">{reaction.label}</span>
+      </button>
+    ))}
+  </div>
+
+  <p class="visually-hidden" data-reaction-status aria-live="polite"></p>
+</div>
+
+<style>
+  .reactions-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .reactions-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .reactions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 500px) {
+    .reactions-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 760px) {
+    .reactions-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+  }
+
+  .reaction-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-block-size: 38px;
+    padding: 0.375rem 0.625rem;
+    font: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--text-primary);
+    background-color: var(--bg-surface-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast),
+      box-shadow var(--transition-fast);
+  }
+
+  @media (pointer: coarse) {
+    .reaction-btn {
+      min-block-size: 44px;
+      padding: 0.5rem 0.65rem;
+      font-size: var(--fs-xs);
+    }
+
+    .reactions-grid {
+      gap: 0.5rem;
+    }
+  }
+
+  .reaction-btn:hover {
+    border-color: var(--border-highlight);
+    background-color: var(--accent-primary-subtle);
+  }
+
+  .reaction-btn[aria-pressed="true"] {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .reaction-btn[aria-pressed="true"]:hover {
+    background-color: var(--accent-primary-hover);
+    border-color: var(--accent-primary-hover);
+  }
+
+  .reaction-btn:focus-visible {
+    outline: 2px solid var(--accent-primary-text);
+    outline-offset: 3px;
+  }
+
+  .reaction-emoji {
+    font-size: 1.05em;
+    line-height: 1;
+  }
+</style>
