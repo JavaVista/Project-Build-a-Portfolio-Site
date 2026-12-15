@@ -56,15 +56,14 @@ const ApprovedCommentsBySlugSchema = z.record(
  * - All strings are validated at build time and HTML-escaped at render time.
  */
 const RAW_APPROVED_COMMENTS: Record<string, ApprovedComment[]> = {
-  // Example entry structure (uncomment and replace with real approved comments):
-  // 'ai-can-write-code-technical-communication': [
-  //   {
-  //     id: '2026-12-12-01',
-  //     authorName: 'Robert Cofresí',
-  //     publishedAt: '2026-12-12',
-  //     body: 'Really appreciated the breakdown of architectural tradeoffs here.',
-  //   },
-  // ],
+  'ai-can-write-code-technical-communication': [
+    {
+      id: '2026-12-14-01',
+      authorName: 'Eddie Boscana',
+      publishedAt: '2026-12-14',
+      body: 'Always enjoy your articles and content. This blog especially resonates with me, and reminds me that despite what many people will try to tell us, Prompt Engineering is going no where. A better prompt will always produce better results.',
+    },
+  ],
 };
 
 const VALIDATED_COMMENTS: Readonly<Record<string, readonly ApprovedComment[]>> =
